@@ -2,6 +2,7 @@
 #include <gflags/gflags.h>
 #include <vector>
 
+#include "alg/palace.h"
 #include "imwidget/imapp.h"
 #include "imwidget/imutil.h"
 #include "imwidget/error_dialog.h"
@@ -180,32 +181,20 @@ std::unique_ptr<GLBitmap> SimpleMap::RenderToNewBuffer() {
 void SimpleMap::StartEmulator(int screen) {
     uint8_t region = uint8_t(map_.subworld() ? map_.subworld() : map_.overworld());
     uint8_t town_code = map_.code();
-    uint8_t palace_code = map_.code();
-    uint8_t location_id = 1;
     uint8_t world = map_.world();
+    PalaceLayout layout(mapper_);
+    uint8_t palace_code = uint8_t(layout.PalaceNumber(world, map_.area()));
+    uint8_t location_id = 1;
 
-    // Assume palace index are not shuffled and check the addresses
-    // We force the region and location_id to be what it should be if unshuffled
-    uint8_t bank = map_.pointer().bank();
-    int addr = map_.pointer().address();
-    
-    if (bank == 4) {
-        if (addr >= 0x8523 && addr < 0xa000) { // p125
-            town_code = 0;
-            location_id = palace_code > 0 ? 51 + palace_code : 52;
-            // we can't tell the difference between P1 and P5 but it doesn't matter that much
-        } else if (addr > 0xa000) { // p346
-            region = palace_code == 2 ? 0 :                   // West P3
-                                    palace_code == 0 ? 3 : 2; // Maze P4 : East P6
-            town_code = 0;
-            location_id = palace_code > 0 ? 51 + palace_code : 52;
-        }
-    } else if (bank == 5) { // gp
-        region = 2;
+    if (world == 3 /* P125 */ || world == 4 /* P346 */ ) {
         town_code = 0;
-        palace_code = 2;
-        location_id = 54;
-    }
+        region = uint8_t(layout.Region(world, map_.area()));
+        location_id = uint8_t(layout.LocationID(world, map_.area()));
+    } else if (world == 5) { // GP
+        town_code = 0;
+        region = uint8_t(layout.Region(world, map_.area()));
+        location_id = uint8_t(layout.LocationID(world, map_.area()));
+    } 
     uint8_t params[] = {
         uint8_t(map_.address().bank()), // prg bank
         region,
@@ -216,6 +205,7 @@ void SimpleMap::StartEmulator(int screen) {
         uint8_t(map_.area()),           // map number
         uint8_t(screen),                // start screen
         uint8_t(map_.overworld()),      // prev_overworld
+        uint8_t(map_.chr().bank()),     // chr bank
     };
     ImApp::Get()->ProcessMessage("emulate_at", params);
 }

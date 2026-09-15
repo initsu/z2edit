@@ -1199,7 +1199,8 @@ void Z2Edit::SpawnEmulator(
         uint8_t location_id,
         uint8_t room,
         uint8_t page,
-        uint8_t prev_region) {
+        uint8_t prev_region,
+        uint8_t chr_bank) {
 
     uint8_t facing = (page < 3) ? 0 : 1;
     LOGF(INFO, "StartEmulator:");
@@ -1211,8 +1212,25 @@ void Z2Edit::SpawnEmulator(
     LOGF(INFO, "  location_id: %d", location_id);
     LOGF(INFO, "  room: %d", room);
     LOGF(INFO, "  page: %d", page);
+    LOGF(INFO, "  chr_bank: %d", chr_bank);
 
-    uint8_t inject[] = {
+    std::string romtmp = os::TempFilename(FLAGS_romtmp);
+    Cartridge temp(cartridge_);
+
+    /*
+    uint16_t inject_jmp_addr = 0x2a3f;
+    uint8_t inject_jmp[] = {
+        0x4c, 0x9c, 0xa9, // JMP $A99C (inject_routine_addr in loaded memory) 
+    };
+    for (size_t i = 0; i < sizeof(inject_jmp); i++) {
+        temp.WritePrg(inject_jmp_addr + i, inject_jmp[i]);
+    }
+    */
+
+    uint16_t inject_routine_addr = 0x2a3f;
+
+    std::vector<uint8_t> inject_routine;
+    inject_routine.insert(inject_routine.end(), {
         //0xa9, bank,             // LDA #bank
         //0x8d, 0x69, 0x07,       // STA $0769  ; CurrentPrgBank - value doesn't need to be pre-set for Z2R
         0xa9, region,           // LDA #region
@@ -1235,14 +1253,18 @@ void Z2Edit::SpawnEmulator(
         //0xa9, prev_region,      // LDA #prev_region
         //0x8d, 0x0a, 0x07,       // STA $070a  ; value unused in Z2R
         0x60,                   // RTS
-    };
-    uint16_t addr = 0xaa3f & 0x3FFF;
-
-    std::string romtmp = os::TempFilename(FLAGS_romtmp);
-    Cartridge temp(cartridge_);
-    for(size_t i=0; i < sizeof(inject); i++) {
-        temp.WritePrg(addr + i, inject[i]);
+    });
+    // force the correct CHR bank when emulating GP
+    if (world == 5) {
+        inject_routine.insert(inject_routine.end(), {
+            0xa9, chr_bank,       // LDA #chr_bank
+            0x8d, 0x6e, 0x07      // STA $076E  ; CurrentChrBank
+        });
     }
+    for (size_t i=0; i < inject_routine.size(); i++) {
+        temp.WritePrg(inject_routine_addr + i, inject_routine[i]);
+    }
+
     temp.SaveFile(romtmp);
     os::System(absl::StrCat(FLAGS_emulator, " ", romtmp), true);
 }
@@ -1264,7 +1286,7 @@ void Z2Edit::ProcessMessage(const std::string& msg, const void* extra) {
         editor_->Refresh();
     } else if (msg == "emulate_at") {
         const uint8_t* p = reinterpret_cast<const uint8_t*>(extra);
-        SpawnEmulator(p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8]);
+        SpawnEmulator(p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8],p[9]);
     } else {
         console_.AddLog("[error] Unknown message %s(%p)", msg.c_str(), extra);
     }

@@ -51,7 +51,8 @@ target_link_libraries(z2edit_simplemap PUBLIC
   z2edit::base z2edit::error_dialog z2edit::glbitmap z2edit::hwpalette
   z2edit::overworld_encounters
   z2edit::enemylist z2edit::mappers z2edit::text_list z2edit::z2decompress
-  z2edit::z2objcache z2edit::proto_rominfo z2edit::config absl::strings)
+  z2edit::z2objcache z2edit::proto_rominfo z2edit::config absl::strings
+  z2edit::palace)
 
 z2edit_library(multimap multimap.cc multimap.h)
 target_link_libraries(z2edit_multimap PUBLIC
@@ -63,7 +64,8 @@ target_link_libraries(z2edit_multimap PUBLIC
 
 z2edit_library(map_connect map_connect.cc map_connect.h)
 target_link_libraries(z2edit_map_connect PUBLIC
-  z2edit::base z2edit::multimap z2edit::mappers z2edit::proto_rominfo)
+  z2edit::base z2edit::multimap z2edit::mappers z2edit::proto_rominfo
+  z2edit::palace)
 
 z2edit_library(overworld_encounters overworld_encounters.cc overworld_encounters.h)
 target_link_libraries(z2edit_overworld_encounters PUBLIC
