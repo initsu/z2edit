@@ -29,6 +29,8 @@ SimpleMap::SimpleMap()
     title_("Sideview Editor"),
     window_title_("Sideview Editor##SimpleMap"),
     grayout_(256, 208) {
+    location_id_ = -1;
+    region_ = -1;
     for(int y=0; y<grayout_.height(); y++) {
         for(int x=0; x<grayout_.width(); x++) {
             grayout_.SetPixel(x, y, 0xc0000000);
@@ -37,13 +39,16 @@ SimpleMap::SimpleMap()
     grayout_.Update();
 }
 
-SimpleMap::SimpleMap(Mapper* m, const Map& map, int startscreen)
+SimpleMap::SimpleMap(Mapper* m, const Map& map, int startscreen,
+                     int location_id, int region)
   : SimpleMap() {
     set_mapper(m);
     SetMap(map);
     startscreen_ = startscreen;
     mapsel_ = -1;
     title_ = map.name();
+    location_id_ = location_id;
+    region_ = region;
     // The window id must be stable so imgui.ini can persist position/size
     // across sessions.  Key spawned windows on the map's pointer bank/address
     // so each instance gets a unique, persistent key.
@@ -53,7 +58,8 @@ SimpleMap::SimpleMap(Mapper* m, const Map& map, int startscreen)
     bgmap_ = map.world() == -1;
 }
 
-SimpleMap* SimpleMap::Spawn(Mapper* m, const Map& map, int startscreen) {
+SimpleMap* SimpleMap::Spawn(Mapper* m, const Map& map, int startscreen,
+                            int location_id, int region) {
     // window_title_ is the ImGui window id drawn by SimpleMap::Draw; two
     // instances with the same id would both draw into the same window,
     // duplicating its controls.  Reuse (and raise) an existing window keyed on
@@ -68,6 +74,9 @@ SimpleMap* SimpleMap::Spawn(Mapper* m, const Map& map, int startscreen) {
                 return sm != nullptr && sm->window_title_ == title;
             }));
     if (existing != nullptr) {
+        // Adopt any newly-known emulation context.
+        if (location_id >= 0) existing->location_id_ = location_id;
+        if (region >= 0) existing->region_ = region;
         // Retire any leftover duplicate instances with the same id so only
         // one window keeps drawing these controls.
         for (const auto& w : ImApp::Get()->DrawCallbacks()) {
@@ -79,7 +88,7 @@ SimpleMap* SimpleMap::Spawn(Mapper* m, const Map& map, int startscreen) {
         }
         return existing;
     }
-    SimpleMap *sm = new SimpleMap(m, map, startscreen);
+    SimpleMap *sm = new SimpleMap(m, map, startscreen, location_id, region);
     sm->visible_ = true;
     ImApp::Get()->AddDrawCallback(sm);
     return sm;
@@ -188,12 +197,16 @@ void SimpleMap::StartEmulator(int screen) {
 
     if (world == 3 /* P125 */ || world == 4 /* P346 */ ) {
         town_code = 0;
-        region = uint8_t(layout.Region(world, map_.area()));
-        location_id = uint8_t(layout.LocationID(world, map_.area()));
+        region = (region_ >= 0) ? uint8_t(region_)
+                                : uint8_t(layout.Region(world, map_.area()));
+        location_id = (location_id_ >= 0) ? uint8_t(location_id_)
+                                          : uint8_t(layout.LocationID(world, map_.area()));
     } else if (world == 5) { // GP
         town_code = 0;
-        region = uint8_t(layout.Region(world, map_.area()));
-        location_id = uint8_t(layout.LocationID(world, map_.area()));
+        region = (region_ >= 0) ? uint8_t(region_)
+                                : uint8_t(layout.Region(world, map_.area()));
+        location_id = (location_id_ >= 0) ? uint8_t(location_id_)
+                                          : uint8_t(layout.LocationID(world, map_.area()));
     } 
     uint8_t params[] = {
         uint8_t(map_.address().bank()), // prg bank
@@ -362,6 +375,13 @@ bool SimpleMap::Draw() {
 
 void SimpleMap::SetMap(const z2util::Map& map, int mapsel) {
     const auto& ri = ConfigLoader<RomInfo>::GetConfig();
+    // Loading a different room invalidates the emulation context (the
+    // entrance slot/region only applies to the map it was opened from).
+    if (map_.pointer().bank() != map.pointer().bank() ||
+        map_.pointer().address() != map.pointer().address()) {
+        location_id_ = -1;
+        region_ = -1;
+    }
     map_ = map;
     bgmap_ = map.world() == -1;
     if (mapsel != -1) mapsel_ = mapsel;

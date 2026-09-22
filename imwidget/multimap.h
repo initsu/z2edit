@@ -20,16 +20,25 @@ namespace z2util {
 
 class MultiMap: public ImWindowBase {
   public:
+    // location_id and region: the overworld connector slot (and its region)
+    // this map was opened from.  When a room is opened for editing and then
+    // emulated, these are forwarded so the emulator starts Link at the actual
+    // entrance slot - even when palaces are shuffled - instead of re-deriving
+    // them from the connector tables.  -1 means "unknown, derive it".
     static MultiMap* Spawn(Mapper* m,
-                           int world, int overworld, int subworld,int map);
+                           int world, int overworld, int subworld,int map,
+                           int location_id=-1, int region=-1);
 
-    MultiMap(Mapper* mapper, int world, int overworld, int subworld, int map)
+    MultiMap(Mapper* mapper, int world, int overworld, int subworld, int map,
+             int location_id=-1, int region=-1)
         : ImWindowBase(),
         mapper_(mapper),
         world_(world),
         overworld_(overworld),
         subworld_(subworld),
-        start_(map)
+        start_(map),
+        location_id_(location_id),
+        region_(region)
     {}
 
     void Init();
@@ -40,6 +49,8 @@ class MultiMap: public ImWindowBase {
     int overworld() const { return overworld_; }
     int subworld() const { return subworld_; }
     int start() const { return start_; }
+    int location_id() const { return location_id_; }
+    int region() const { return region_; }
     // Key of the shared settings template used to initialize newly-opened
     // MultiMap windows.  Each instance keeps its own copy thereafter, so
     // changing one window does not affect the others.
@@ -77,6 +88,8 @@ class MultiMap: public ImWindowBase {
     int overworld_;
     int subworld_;
     int start_;
+    int location_id_;
+    int region_;
     std::string title_;
     int maxx_;
     int maxy_;

@@ -15,9 +15,15 @@ namespace z2util {
 
 class SimpleMap: public ImWindowBase {
   public:
-    static SimpleMap* Spawn(Mapper* m, const Map& map, int startscreen=0);
+    // location_id and region: the overworld connector slot (and region) the
+    // map was opened from, forwarded to the emulator so Link starts at the
+    // actual palace entrance even when palaces are shuffled.  -1 means
+    // "unknown, derive it from the connector tables".
+    static SimpleMap* Spawn(Mapper* m, const Map& map, int startscreen=0,
+                            int location_id=-1, int region=-1);
     SimpleMap();
-    SimpleMap(Mapper* m, const Map& map, int startscreen=0);
+    SimpleMap(Mapper* m, const Map& map, int startscreen=0,
+              int location_id=-1, int region=-1);
     void set_mapper(Mapper* m) { mapper_ = m; decomp_.set_mapper(m); }
     void Refresh() override { SetMap(map_); }
     bool Draw() override;
@@ -57,6 +63,8 @@ class SimpleMap: public ImWindowBase {
     Mapper* mapper_;
 
     Map map_;
+    int location_id_;
+    int region_;
     Z2ObjectCache cache_;
     Z2ObjectCache items_;
     Z2ObjectCache enemy_;

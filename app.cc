@@ -162,7 +162,14 @@ void Z2Edit::SaveUiState() {
             if (mm && mm->visible()) {
                 absl::StrAppend(&data, "map multimap=", mm->world(), ":",
                                 mm->overworld(), ":", mm->subworld(), ":",
-                                mm->start(), "\n");
+                                mm->start());
+                if (mm->location_id() >= 0) {
+                    // Only persist the entrance context when it is known so
+                    // older ui_state.txt files stay parseable.
+                    absl::StrAppend(&data, ":", mm->location_id(), ":",
+                                    mm->region());
+                }
+                absl::StrAppend(&data, "\n");
             }
         }
         // Persist the shared MultiMap settings template so newly-opened
@@ -374,10 +381,13 @@ void Z2Edit::LoadPostProcess(int movekeepout) {
         }
     }
     for (const auto& spec : ui_multimap_maps_) {
-        int w = 0, o = 0, s = 0, st = 0;
-        if (sscanf(spec.c_str(), "%d:%d:%d:%d", &w, &o, &s, &st) == 4) {
-            MultiMap::Spawn(mapper_.get(), w, o, s, st);
-        }
+        int w = 0, o = 0, s = 0, st = 0, loc = -1, region = -1;
+        int n = sscanf(spec.c_str(), "%d:%d:%d:%d:%d:%d",
+                       &w, &o, &s, &st, &loc, &region);
+        if (n < 4) continue;
+        if (n < 5) loc = -1;
+        if (n < 6) region = -1;
+        MultiMap::Spawn(mapper_.get(), w, o, s, st, loc, region);
     }
 
     editor_->set_mapper(mapper_.get());

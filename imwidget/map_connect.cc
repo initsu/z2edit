@@ -205,12 +205,18 @@ void OverworldConnector::StartEmulator() {
 bool OverworldConnector::DrawInPopup() {
     bool chg = false;
     if (ImGui::Button("View Area")) {
+        // Carry the clicked slot (location) and the overworld it reaches into
+        // the MultiMap, so rooms opened from it emulate from the true entrance
+        // even when palaces are shuffled.
+        uint8_t region = dest_overworld_ ? dest_overworld_ : overworld_;
         if (dest_world_ == 0 && dest_overworld_ == 0) {
             MultiMap::Spawn(mapper_,
-                            dest_world_, overworld_, subworld_, map_);
+                            dest_world_, overworld_, subworld_, map_,
+                            offset_, region);
         } else {
             MultiMap::Spawn(mapper_,
-                            dest_world_, 0, 0, map_);
+                            dest_world_, 0, 0, map_,
+                            offset_, region);
         }
     }
     ImGui::SameLine();

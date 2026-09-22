@@ -45,7 +45,7 @@ void CopySettings(const MultiMapConfig& from, MultiMapConfig* to) {
 }  // namespace
 
 MultiMap* MultiMap::Spawn(Mapper* m, int world, int overworld, int subworld,
-                          int map) {
+                          int map, int location_id, int region) {
     // Init() adjusts world 2 to world 1 under town_hack, so match an existing
     // window against the same adjustment.
     int eff_world = world;
@@ -62,9 +62,14 @@ MultiMap* MultiMap::Spawn(Mapper* m, int world, int overworld, int subworld,
                        mm->start_ == map;
             }));
     if (existing != nullptr) {
+        // A window opened from a connector carries the entrance slot with
+        // it; adopt any newly-known location/region context.
+        if (location_id >= 0) existing->location_id_ = location_id;
+        if (region >= 0) existing->region_ = region;
         return existing;
     }
-    MultiMap* mm = new MultiMap(m, world, overworld, subworld, map);
+    MultiMap* mm = new MultiMap(m, world, overworld, subworld, map,
+                                location_id, region);
     mm->Init();
     ImApp::Get()->AddDrawCallback(mm);
     return mm;
@@ -299,7 +304,7 @@ void MultiMap::DrawOne(const DrawLocation& dl) {
     const std::string& name = maps_[dl.node->id()].name();
     if (mcfg_->show_labels() &&
         ImGui::Button(name.c_str())) {
-        SimpleMap::Spawn(mapper_, maps_[map]);
+        SimpleMap::Spawn(mapper_, maps_[map], 0, location_id_, region_);
     }
     pos += button_height;
     ImGui::SetCursorPos(pos);
