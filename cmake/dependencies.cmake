@@ -156,7 +156,7 @@ set(SDL_TRAY OFF CACHE BOOL "" FORCE)
 CPMAddPackage(
   NAME sdl3
   GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
-  GIT_TAG release-3.4.20
+  GIT_TAG release-3.4.22
 )
 if(NOT TARGET SDL3::SDL3)
   if(TARGET SDL3-static)
@@ -198,7 +198,7 @@ endif()
 CPMAddPackage(
   NAME imgui
   GIT_REPOSITORY https://github.com/ocornut/imgui.git
-  GIT_TAG v1.93.0
+  GIT_TAG v1.93.1
   DOWNLOAD_ONLY YES
 )
 add_library(imgui STATIC
