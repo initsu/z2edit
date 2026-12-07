@@ -15,11 +15,16 @@ z2edit_library(palace palace.cc palace.h)
 target_link_libraries(z2edit_palace PUBLIC
   z2edit::mappers z2edit::proto_rominfo z2edit::config)
 
-add_executable(z2edit_palace_test palace_test.cc)
-z2edit_setup(z2edit_palace_test)
-target_link_libraries(z2edit_palace_test PRIVATE z2edit::palace)
-if(Z2EDIT_MINGW)
-  target_link_libraries(z2edit_palace_test PRIVATE m)
+if(BUILD_TESTING)
+  add_executable(z2edit_palace_test palace_test.cc)
+  z2edit_setup(z2edit_palace_test)
+  target_link_libraries(z2edit_palace_test PRIVATE z2edit::palace Catch2::Catch2WithMain)
+  if(Z2EDIT_MINGW)
+    target_link_libraries(z2edit_palace_test PRIVATE m)
+  endif()
+  catch_discover_tests(z2edit_palace_test
+    DISCOVERY_MODE PRE_TEST
+    ADD_TAGS_AS_LABELS)
 endif()
 
 z2edit_library(palace_gen palace_gen.cc palace_gen.h)

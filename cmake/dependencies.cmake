@@ -98,6 +98,7 @@ set(gflags_BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 set(gflags_BUILD_STATIC_LIBS ON CACHE BOOL "" FORCE)
 set(gflags_BUILD_gflags_LIB ON CACHE BOOL "" FORCE)
 set(gflags_INSTALL OFF CACHE BOOL "" FORCE)
+set(GFLAGS_BUILD_TESTING OFF CACHE BOOL "" FORCE)
 CPMAddPackage(
   NAME gflags
   GIT_REPOSITORY https://github.com/gflags/gflags.git
@@ -115,6 +116,7 @@ endif()
 # make z2edit.exe require z.dll at runtime. Use the static one only.
 set(ZLIB_BUILD_SHARED OFF CACHE BOOL "" FORCE)
 set(ZLIB_BUILD_STATIC ON CACHE BOOL "" FORCE)
+set(ZLIB_BUILD_TESTING OFF CACHE BOOL "" FORCE)
 CPMAddPackage(
   NAME zlib
   GIT_REPOSITORY https://github.com/madler/zlib.git
@@ -274,6 +276,16 @@ target_include_directories(nfd INTERFACE
   ${nfd_SOURCE_DIR}/src ${nfd_SOURCE_DIR}/src/include)
 
 add_compile_definitions(HAVE_NFD)
+
+# --- Catch2 -----------------------------------------------------------------
+if(BUILD_TESTING)
+  CPMAddPackage(
+    NAME Catch2
+    GIT_REPOSITORY https://github.com/catchorg/Catch2.git
+    GIT_TAG v3.16.1
+  )
+  include("${Catch2_SOURCE_DIR}/extras/Catch.cmake")
+endif()
 
 # All third-party trees have configured by now; drop the project() hook so any
 # later project() in z2edit's own tree (none today) behaves normally.

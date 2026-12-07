@@ -15,6 +15,7 @@ endif()
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(Z2EDIT_BUILD_TOOLS "Build aux tools (music players etc.)" ON)
+include(CTest)
 
 # ---------------------------------------------------------------------------
 # Build modes

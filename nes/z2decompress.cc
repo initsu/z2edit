@@ -15,7 +15,7 @@
 DEFINE_int32(max_map_height, 0, "Maximum height of overworld maps");
 DEFINE_int32(convert_unprogrammed_overworld_tiles, 0xFC,
             "Convert unprogrammed overworld tiles (0xFF) to this value.");
-DECLARE_bool(hackjam2020);
+DEFINE_bool(hackjam2020, false, "Turn on features for hackjam2020");
 
 namespace z2util {
 

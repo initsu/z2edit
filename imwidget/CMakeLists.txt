@@ -54,6 +54,21 @@ target_link_libraries(z2edit_simplemap PUBLIC
   z2edit::z2objcache z2edit::proto_rominfo z2edit::config absl::strings
   z2edit::palace)
 
+if(BUILD_TESTING)
+  add_executable(z2edit_map_command_test map_command_test.cc)
+  z2edit_setup(z2edit_map_command_test)
+  target_link_libraries(z2edit_map_command_test PRIVATE
+    z2edit::simplemap Catch2::Catch2WithMain)
+  if(WIN32)
+    target_link_libraries(z2edit_map_command_test PRIVATE opengl32)
+  else()
+    target_link_libraries(z2edit_map_command_test PRIVATE OpenGL::GL)
+  endif()
+  catch_discover_tests(z2edit_map_command_test
+    DISCOVERY_MODE PRE_TEST
+    ADD_TAGS_AS_LABELS)
+endif()
+
 z2edit_library(multimap multimap.cc multimap.h)
 target_link_libraries(z2edit_multimap PUBLIC
   z2edit::base z2edit::glbitmap z2edit::simplemap

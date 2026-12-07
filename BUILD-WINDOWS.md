@@ -60,6 +60,23 @@ as `z2edit-windows.zip`.
 
 The first build compiles all dependencies and can take 20–40 minutes.
 
+## Running tests
+
+After building, run the project tests from the repository root.
+
+```powershell
+ctest --test-dir build/windows-msvc -L z2edit --output-on-failure --no-tests=error
+```
+
+Use `build/windows-msvc-debug` for the MSVC Debug preset or
+`build/windows-mingw` for MinGW. If `ctest` is missing from your PATH, use
+the `ctest.exe` next to the build's `cmake.exe`.
+
+CTest discovers each Catch2 case by name. Use `-L rom` for ROM-layer tests
+or `-L ui` for headless ImGui tests. Configure with `-DBUILD_TESTING=OFF` to
+build without the test targets and their Catch2 dependency. See the
+[testing strategy](docs/ARCHITECTURE.md#testing).
+
 ## Troubleshooting
 
 | Symptom | Cause / fix |

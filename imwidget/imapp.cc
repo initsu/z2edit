@@ -11,6 +11,7 @@
 #include "absl/strings/str_cat.h"
 
 DEFINE_double(hidpi, 1.0, "HiDPI scaling factor");
+DEFINE_bool(reminder_dialogs, true, "Pop up dialogs for discarding changes");
 DEFINE_string(controller_db, "", "Path to the SDL gamecontrollerdb.txt file");
 
 
