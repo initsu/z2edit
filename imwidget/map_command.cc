@@ -483,7 +483,7 @@ MapHolder::DrawResult MapHolder::Draw() {
     ImGui::BeginChild("commands", ImGui::GetContentRegionAvail(), true);
 
     int i = 0, lastx = 0;;
-    for(auto it = command_.begin(); it < command_.end(); ++it, ++i) {
+    for(auto it = command_.begin(); it != command_.end(); ++i) {
         auto next = it + 1;
         bool create = false;
         bool copy = false;
@@ -512,19 +512,22 @@ MapHolder::DrawResult MapHolder::Draw() {
         changed |= it->Draw(true);
 
         ImGui::SameLine();
-        if (ImGui::Button("X")) {
-            changed = true;
-            it = command_.erase(it);
-        }
+        bool remove = ImGui::Button("X");
         if (ImGui::IsItemHovered())
           ImGui::SetTooltip("Delete this command");
         ImGui::PopID();
+        if (remove) {
+            changed = true;
+            it = command_.erase(it);
+            continue;
+        }
         if (create) {
             if (copy)
                 it = command_.insert(it, it->Copy());
             else
                 it = command_.emplace(it, this, it->absx(), 0, 0, 0);
         }
+        ++it;
     }
     if (ImGui::Button("+")) {
         changed = true;
@@ -542,7 +545,7 @@ MapHolder::DrawResult MapHolder::Draw() {
 
 bool MapHolder::DrawPopup(float scale) {
     bool changed = false;
-    for(auto it = command_.begin(); it < command_.end(); ++it) {
+    for(auto it = command_.begin(); it != command_.end(); ) {
         auto result = it->DrawPopup(scale);
         switch(result) {
             case MapCommand::DR_NONE:
@@ -557,8 +560,9 @@ bool MapHolder::DrawPopup(float scale) {
             case MapCommand::DR_DELETE:
                 it = command_.erase(it);
                 changed |= true;
-                break;
+                continue;
         }
+        ++it;
     }
     data_changed_ |= changed;
     return changed;
@@ -1126,6 +1130,7 @@ MapEnemyList::DrawResult MapEnemyList::DrawOnePopup(Unpacked* item,
         ImGui::SameLine();
         if (ImGui::Button("Delete")) {
             result = DR_DELETE;
+            ImGui::CloseCurrentPopup();
         }
         ImGui::EndPopup();
     }
@@ -1140,9 +1145,10 @@ bool MapEnemyList::DrawPopup(float scale) {
 
     bool changed = false;
     int i=0;
-    for(auto it=data().begin(); it<data().end(); ++it, ++i) {
+    for(auto it = data_.begin(); it != data_.end(); ++i) {
         ImGui::PushID(-(i | (is_large_ << 8)));
         auto result = DrawOnePopup(&*it, scale);
+        ImGui::PopID();
         switch(result) {
             case MapEnemyList::DR_NONE:
                 break;
@@ -1156,9 +1162,9 @@ bool MapEnemyList::DrawPopup(float scale) {
             case MapEnemyList::DR_DELETE:
                 it = data_.erase(it);
                 changed |= true;
-                break;
+                continue;
         }
-        ImGui::PopID();
+        ++it;
     }
     return changed;
 }
