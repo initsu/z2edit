@@ -32,7 +32,8 @@ z2util::Address Mapper::FindFreeSpace(z2util::Address addr, int length) {
     int end;
     int offset;
 
-    addr.set_address(0);
+    // Extended banks use the CPU address directly instead of masking it.
+    addr.set_address(0x8000);
     if (length < 8)
         length = 8;
 

@@ -104,7 +104,6 @@ class MapHolder {
     void Save() { Save([](){}, true); }
     void Save(std::function<void()> finish, bool force=false);
     void Parse(const Map& map, uint16_t altaddr=0);
-    void Parse();
     std::vector<uint8_t> MapData();
     std::vector<uint8_t> MapDataAbs();
     void ReadSideview();
@@ -146,12 +145,13 @@ class MapHolder {
         }
     }
   private:
+    void ParseSideview();
     std::vector<uint8_t> MapDataWorker(std::vector<MapCommand>& cmd);
     void Unpack();
     void Pack();
 
     uint8_t sideviewBytes_[255] = { 1 };
-    uint8_t length_;
+    uint8_t rom_length_;
     uint8_t flags_;
     uint8_t ground_;
     uint8_t back_;

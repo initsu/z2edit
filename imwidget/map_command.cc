@@ -382,8 +382,8 @@ void HexStringToBytes(const char(&hexStr)[511], uint8_t(&bytes)[255]) {
 }
 
 void MapHolder::ReadSideview() {
-    uint8_t length = mapper_->ReadPrgBank(map_bank_, map_addr_);
-    for (uint8_t i = 0; i < length; ++i) {
+    rom_length_ = mapper_->ReadPrgBank(map_bank_, map_addr_);
+    for (uint8_t i = 0; i < rom_length_; ++i) {
         uint8_t b = mapper_->ReadPrgBank(map_bank_, map_addr_ + i);
         sideviewBytes_[i] = b;
     }
@@ -412,8 +412,9 @@ MapHolder::DrawResult MapHolder::Draw() {
                                 ImGuiInputTextFlags_EnterReturnsTrue);
     if (achanged) {
         map_addr_ = strtoul(abuf, 0, 16);
-        Parse();
-        addr_changed_ |= achanged;
+        ParseSideview();
+        data_changed_ = false;
+        addr_changed_ = true;
         return DR_PALETTE_CHANGED;
     }
 
@@ -425,13 +426,13 @@ MapHolder::DrawResult MapHolder::Draw() {
         ImGuiInputTextFlags_EnterReturnsTrue);
     if (hchanged) {
         HexStringToBytes(sideviewHex, sideviewBytes_);
-        Parse();
-        changed = true;
+        ParseSideview();
+        data_changed_ = true;
         return DR_PALETTE_CHANGED;
     }
 
     ImGui::PushItemWidth(100);
-    ImGui::Text("Length = %d bytes.", length_);
+    ImGui::Text("Length = %d bytes.", sideviewBytes_[0]);
 
     ImGui::Text("Flags:");
     changed |= ImGui::InputInt("Object Set", &data_.objset);
@@ -568,6 +569,12 @@ bool MapHolder::DrawPopup(float scale) {
     return changed;
 }
 
+static int SideviewDataBank(const Map& map) {
+    if (map.type() == MapType::PALACE || map.type() == MapType::GREAT_PALACE)
+        return 0x1c;
+    return map.pointer().bank();
+}
+
 void MapHolder::Parse(const z2util::Map& map, uint16_t altaddr) {
     map_ = map;
     // For side view maps, the map address is the address of a pointer
@@ -576,20 +583,16 @@ void MapHolder::Parse(const z2util::Map& map, uint16_t altaddr) {
     if (altaddr) {
         address.set_address(altaddr);
     }
-    if (map.type() == MapType::PALACE || map.type() == MapType::GREAT_PALACE) {
-        map_bank_ = 0x1c;
-    }
-    else {
-        map_bank_ = address.bank();
-    }
+    map_bank_ = SideviewDataBank(map);
     *map_.mutable_address() = address;
     map_addr_ = address.address();
     ReadSideview();
-    Parse();
+    ParseSideview();
+    data_changed_ = false;
+    addr_changed_ = false;
 }
 
-void MapHolder::Parse() {
-    length_ = sideviewBytes_[0];
+void MapHolder::ParseSideview() {
     flags_ = sideviewBytes_[1];
     ground_ = sideviewBytes_[2];
     back_ = sideviewBytes_[3];
@@ -597,7 +600,7 @@ void MapHolder::Parse() {
 
     command_.clear();
     int absx = 0;
-    for(int i=4; i<length_; i+=2) {
+    for(int i=4; i<sideviewBytes_[0]; i+=2) {
         uint8_t pos = sideviewBytes_[i];
         uint8_t obj = sideviewBytes_[i + 1];
         uint8_t extra = 0;
@@ -610,12 +613,10 @@ void MapHolder::Parse() {
         command_.emplace_back(this, absx, pos, obj, extra);
         absx = command_.back().absx();
     }
-    data_changed_ = false;
-    addr_changed_ = false;
 }
 
 std::vector<uint8_t> MapHolder::MapDataWorker(std::vector<MapCommand>& list) {
-    std::vector<uint8_t> map = {length_, flags_, ground_, back_};
+    std::vector<uint8_t> map = {0, flags_, ground_, back_};
     for(auto& cmd : list) {
         auto bytes = cmd.Command();
         map.insert(map.end(), bytes.begin(), bytes.end());
@@ -709,22 +710,22 @@ void MapHolder::Save(std::function<void()> finish, bool force) {
     std::vector<const Map*> sameptr;
     std::string names = absl::StrCat(map_.name(), "\n");
     for(const auto& m : ri.map()) {
-        Address mptr = mapper_->ReadAddr(m.pointer(), 0);
-        if (m.name() != map_.name() &&
-            mptr.bank() == map_.address().bank() &&
-            mptr.address() == map_.address().address()) {
+        if (m.has_pointer() && m.name() != map_.name() &&
+            SideviewDataBank(m) == map_bank_ &&
+            mapper_->ReadWord(m.pointer(), 0) == map_.address().address()) {
             sameptr.push_back(&m);
             absl::StrAppend(&names, "+ ", m.name(), "\n");
             ZLOG(INFO, "Duplicate data: ", m.name());
         }
     }
 
-    Address addr = map_.address();
-    addr.set_bank(map_bank_);
-    addr.set_address(0x8000 | addr.address());
+    Address old_addr = map_.address();
+    old_addr.set_bank(map_bank_);
+    old_addr.set_address(0x8000 | old_addr.address());
+    Address addr = old_addr;
     bool needfree = false;
 
-    if (data.size() > length_ || !sameptr.empty()) {
+    if (data.size() > rom_length_ || !sameptr.empty()) {
         // Search the entire bank and allocate memory
         addr.set_address(0);
         addr = mapper_->Alloc(addr, data.size());
@@ -738,20 +739,19 @@ void MapHolder::Save(std::function<void()> finish, bool force) {
             return;
         }
         needfree = true;
-        length_ = data.size();
     }
 
     // Capture everything we need to save into a lambda so we can defer the
     // action until after the user responds to an ErrorDialog.
-    auto dosave = [this, addr, data, sameptr, needfree, finish](bool clone) {
+    auto dosave = [this, addr, old_addr, data, sameptr, needfree, finish](bool clone) {
         if (clone) {
             for(const auto* m : sameptr) {
                 mapper_->WriteWord(m->pointer(), 0, addr.address());
             }
             // Free the existing memory if it was owned by the allocator.
             if (needfree) {
-                LOGF(INFO, "Freeing old map at %04x", map_.address().address());
-                mapper_->Free(map_.address());
+                LOGF(INFO, "Freeing old map at %04x", old_addr.address());
+                mapper_->Free(old_addr);
             } else {
                 LOGF(INFO, "No free needed at %04x", map_.address().address());
             }
@@ -767,8 +767,6 @@ void MapHolder::Save(std::function<void()> finish, bool force) {
         }
         mapper_->WriteWord(map_.pointer(), 0, addr.address());
         Parse(map_, 0);
-        data_changed_ = false;
-        addr_changed_ = false;
         finish();
     };
 

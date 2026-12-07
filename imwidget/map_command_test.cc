@@ -187,3 +187,80 @@ TEST_CASE("Map command list deletes commands at each list position", "[z2edit][u
     const auto [index, count] = GENERATE(table<int, int>({{0, 1}, {0, 3}, {1, 3}, {2, 3}}));
     CheckCommandDeletion(index, count, false);
 }
+
+TEST_CASE("Pasted sideview data is written on commit", "[z2edit][ui][sideview]") {
+    const bool grows = GENERATE(false, true);
+    CAPTURE(grows);
+
+    constexpr int kPalaceBank = 0x1c;
+    constexpr int kOriginalRoom = 0x8100;
+    constexpr int kFreeSpace = 0xb000;
+    std::string rom = "NES\x1a";
+    rom.resize(16 + 16 * 0x4000, '\0');
+    rom[4] = 16;
+    Cartridge cart;
+    cart.LoadRom(rom);
+    Mapper1 mapper(&cart);
+
+    // Leave one free block in the extended bank and a sentinel after the old room.
+    for (int addr = 0x8000; addr < 0xc000; ++addr)
+        mapper.WritePrgBank(kPalaceBank, addr, 0x55);
+    for (int addr = kFreeSpace; addr < kFreeSpace + 16; ++addr)
+        mapper.WritePrgBank(kPalaceBank, addr, 0xff);
+    const std::vector<uint8_t> original = {6, 0, 0, 0, 0x21, 0};
+    for (size_t i = 0; i < original.size(); ++i)
+        mapper.WritePrgBank(kPalaceBank, kOriginalRoom + i, original[i]);
+
+    z2util::Map map;
+    map.set_type(z2util::MapType::PALACE);
+    map.mutable_pointer()->set_bank(4);
+    map.mutable_pointer()->set_address(0x8000);
+    mapper.WriteWord(map.pointer(), 0, kOriginalRoom);
+    z2util::MapHolder holder(&mapper);
+    holder.Parse(map);
+    holder.set_cursor_moves_left(false);
+
+    EditorFrames frames;
+    ImGuiID input_id = 0;
+    auto draw = [&] {
+        input_id = ImGui::GetID("bytes");
+        return holder.Draw() == z2util::MapHolder::DR_PALETTE_CHANGED;
+    };
+    frames.DrawFrame(draw);
+    ImGui::ActivateItemByID(input_id);
+    frames.DrawFrame(draw);
+    auto* input = ImGui::GetInputTextState(input_id);
+    REQUIRE(input);
+    input->SelectAll();
+    ImGui::GetIO().AddInputCharactersUTF8(grows ? "0800000023002200" : "060000002300");
+    frames.DrawFrame(draw);
+    ImGui::GetIO().AddKeyEvent(ImGuiKey_Enter, true);
+    REQUIRE(frames.DrawFrame(draw));
+
+    const auto expected = grows
+        ? std::vector<uint8_t>{8, 0, 0, 0, 0x23, 0, 0x22, 0}
+        : std::vector<uint8_t>{6, 0, 0, 0, 0x23, 0};
+    CHECK(holder.MapDataAbs() == expected);
+    CHECK(mapper.ReadPrgBank(kPalaceBank, kOriginalRoom + 4) == original[4]);
+    bool committed = false;
+    holder.Save([&] { committed = true; });
+    REQUIRE(committed);
+
+    // Emulation launches a copy of the cartridge after the room is committed.
+    Cartridge copy(cart);
+    Mapper1 emulator_mapper(&copy);
+    const int room_addr = emulator_mapper.ReadWord(map.pointer(), 0);
+    if (grows) {
+        CHECK(room_addr >= kFreeSpace);
+        CHECK(room_addr + expected.size() <= kFreeSpace + 16);
+    } else {
+        CHECK(room_addr == kOriginalRoom);
+    }
+    REQUIRE(room_addr >= 0x8000);
+    REQUIRE(room_addr + expected.size() <= 0xc000);
+    std::vector<uint8_t> saved;
+    for (size_t i = 0; i < expected.size(); ++i)
+        saved.push_back(emulator_mapper.ReadPrgBank(kPalaceBank, room_addr + i));
+    CHECK(saved == expected);
+    CHECK(emulator_mapper.ReadPrgBank(kPalaceBank, kOriginalRoom + original.size()) == 0x55);
+}
